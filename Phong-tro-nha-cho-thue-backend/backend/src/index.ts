@@ -6,7 +6,7 @@ import rateLimit from 'express-rate-limit';
 import mysql,{ResultSetHeader,RowDataPacket,PoolConnection} from 'mysql2/promise';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import {z,ZodTypeAny} from 'zod';
+import {z,ZodType} from 'zod';
 
 const app=express();app.disable('x-powered-by');app.use(helmet());app.use(cors({origin:(process.env.CORS_ORIGIN||'http://localhost:5173').split(',')}));app.use(express.json({limit:'100kb'}));
 const pool=mysql.createPool({host:process.env.DB_HOST||'localhost',port:Number(process.env.DB_PORT||3306),user:process.env.DB_USER||'rental_app',password:process.env.DB_PASSWORD,database:process.env.DB_NAME||'rental_management',waitForConnections:true,connectionLimit:10,decimalNumbers:true});
@@ -22,7 +22,7 @@ const asyncRoute =
     Promise.resolve(fn(req, res)).catch(next);
   };
 
-const parse=(schema:ZodTypeAny,data:unknown)=>schema.parse(data);
+const parse=<T>(schema:ZodType<T>,data:unknown):T=>schema.parse(data);
 const id=(v:unknown)=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<1)throw bad('ID không hợp lệ');return n};
 const money=z.number().finite().nonnegative().max(1e12);
 const text=z.string().trim().min(1);

@@ -515,8 +515,194 @@ td strong {
   margin-bottom: 20px;
 }
 
-.placeholder-page p {
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #dfe6f1;
+  border-radius: 8px;
+  background: white;
+  color: #718096;
+  padding: 11px 13px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.secondary-button:hover {
+  border-color: #4778ee;
+  color: #4778ee;
+}
+
+ .placeholder-page p {
   color: #8994a7;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(32, 43, 60, 0.42);
+}
+
+.modal {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: white;
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 18px 50px rgba(32, 43, 60, 0.18);
+}
+
+.modal h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.modal input,
+.modal select,
+.modal textarea {
+  width: 100%;
+  border: 1px solid #dde4ef;
+  border-radius: 7px;
+  background: white;
+  color: #202b3c;
+  padding: 11px 12px;
+  font: inherit;
+  outline: none;
+}
+
+.modal textarea {
+  min-height: 82px;
+  resize: vertical;
+}
+
+.modal input:focus,
+.modal select:focus,
+.modal textarea:focus {
+  border-color: #4778ee;
+}
+
+.modal-submit {
+  justify-content: center;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.modal-switch {
+  justify-content: center;
+  width: 100%;
+}
+
+.form-error {
+  margin: 0;
+  color: #d74d5a;
+  font-size: 12px;
+}
+
+.toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 110;
+  border: none;
+  border-radius: 8px;
+  background: #26364d;
+  color: white;
+  padding: 12px 16px;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(32, 43, 60, 0.18);
+}
+
+.api-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  border: 1px solid #f1c4c8;
+  border-radius: 8px;
+  background: #fff6f7;
+  color: #bd3d48;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+
+.table-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #dfe6f1;
+  border-radius: 7px;
+  background: white;
+  color: #4778ee;
+  padding: 7px 9px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.notification-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notification-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border: 1px solid #edf0f5;
+  border-radius: 8px;
+  background: white;
+  padding: 16px;
+}
+
+.notification-item.unread {
+  border-left: 3px solid #4778ee;
+}
+
+.notification-item p {
+  margin: 5px 0 0;
+  color: #8994a7;
+  font-size: 12px;
+}
+
+.settings-panel {
+  max-width: 620px;
+}
+
+.settings-form {
+  display: grid;
+  gap: 14px;
+}
+
+.settings-form label {
+  display: grid;
+  gap: 7px;
+  color: #718096;
+  font-size: 12px;
+}
+
+.settings-form input {
+  border: 1px solid #dde4ef;
+  border-radius: 7px;
+  padding: 11px 12px;
+  outline: none;
+}
+
+.settings-form .primary-button {
+  justify-content: center;
+  width: fit-content;
 }
 
 @media (max-width: 1000px) {
@@ -587,4 +773,550 @@ td strong {
   .stat-card h2 {
     font-size: 20px;
   }
+}
+
+/* TrọManager Pro dark dashboard */
+.app-container {
+  background: #172132;
+  color: #edf3fb;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+.sidebar {
+  width: 222px;
+  min-width: 222px;
+  background: #111a2b;
+  border-right: 1px solid #263247;
+}
+
+.sidebar-closed {
+  width: 82px;
+  min-width: 82px;
+}
+
+.brand-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: #ef535f;
+}
+
+.brand h2 {
+  color: #f2f5fb;
+  font-size: 16px;
+}
+
+.brand span,
+.menu-label,
+.sidebar-bottom p {
+  color: #73839e;
+}
+
+.nav-item {
+  color: #9ba8bc;
+  border-radius: 7px;
+  font-size: 13px;
+  padding: 11px 12px;
+}
+
+.nav-item:hover,
+.nav-item.active {
+  background: #ef535f;
+  color: white;
+}
+
+.main-content {
+  background: #172132;
+}
+
+.topbar {
+  height: 70px;
+  background: #192438;
+  border-bottom: 1px solid #27344a;
+  color: #edf3fb;
+}
+
+.topbar-left h3,
+.profile-info strong {
+  color: #edf3fb;
+}
+
+.topbar-left p,
+.profile-info span {
+  color: #8190a8;
+}
+
+.icon-button,
+.search-box {
+  color: #aab5c7;
+}
+
+.search-box {
+  background: #202d43;
+}
+
+.profile {
+  border-left-color: #31405a;
+}
+
+.avatar {
+  background: #ef535f;
+  color: white;
+}
+
+.dashboard {
+  max-width: none;
+  padding: 22px 24px 34px;
+}
+
+.welcome-section {
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.welcome-kicker {
+  color: #ef535f;
+  font-size: 10px;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+
+.welcome-section h1 {
+  color: #f4f7fb;
+  font-size: 24px;
+}
+
+.primary-button {
+  background: #ef535f;
+  border-radius: 7px;
+}
+
+.primary-button:hover {
+  background: #d94752;
+}
+
+.stats-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.stat-card,
+.panel,
+.notification-item,
+.settings-panel {
+  position: relative;
+  background: #1f2a3d;
+  border: 1px solid #2b384e;
+  border-radius: 8px;
+}
+
+.stat-card {
+  min-height: 126px;
+  padding: 18px;
+}
+
+.stat-card p,
+.panel-header p,
+.occupancy-description,
+.stat-card > span {
+  color: #8190a8;
+}
+
+.stat-card p {
+  margin: 0 0 9px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.stat-card h2 {
+  max-width: calc(100% - 28px);
+  color: #f5f7fb;
+  font-size: 21px;
+  line-height: 1.15;
+  margin: 0 0 12px;
+}
+
+.stat-card > span {
+  font-size: 10px;
+}
+
+.stat-icon {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  background: transparent;
+}
+
+.stat-icon.blue { color: #69a6ff; }
+.stat-icon.green { color: #20c997; }
+.stat-icon.orange { color: #f0a13b; }
+.stat-icon.purple { color: #ef535f; }
+
+.content-grid {
+  grid-template-columns: 2fr 0.92fr;
+  gap: 14px;
+}
+
+.panel-header h3,
+.rooms-panel h3,
+.revenue-total h2 {
+  color: #eef3fb;
+}
+
+.filter-button {
+  background: #202d43;
+  border-color: #304057;
+  color: #d6deea;
+}
+
+.revenue-total h2 {
+  font-size: 21px;
+}
+
+.growth {
+  color: #20c997;
+}
+
+.chart-container {
+  height: 230px;
+}
+
+.urgent-badge {
+  border-radius: 5px;
+  background: #ef535f;
+  color: white;
+  padding: 5px 7px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.urgent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 20px;
+}
+
+.urgent-item {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: #192438;
+  color: #dbe4f1;
+  padding: 9px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.urgent-item span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.urgent-item strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.urgent-item small {
+  color: #8290a5;
+  font-size: 9px;
+  margin-top: 3px;
+}
+
+.urgent-item b {
+  border-radius: 6px;
+  background: #ef535f;
+  color: white;
+  padding: 6px 8px;
+  font-size: 9px;
+}
+
+.urgent-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #3a2b38;
+  color: #ef535f;
+}
+
+.view-all-alerts {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid #29374d;
+  background: transparent;
+  color: #20c997;
+  margin-top: 14px;
+  padding: 12px 0 0;
+  text-align: center;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.rooms-panel {
+  margin-top: 14px;
+  background: #1f2a3d;
+}
+
+th {
+  background: #192438;
+  color: #8795aa;
+  border-bottom: 1px solid #29374d;
+}
+
+td {
+  color: #aab5c7;
+  border-bottom-color: #29374d;
+}
+
+td strong {
+  color: #edf3fb;
+}
+
+.modal,
+.modal input,
+.modal select,
+.modal textarea,
+.settings-form input {
+  background: #1f2a3d;
+  color: #edf3fb;
+  border-color: #324158;
+}
+
+.modal h2,
+.notification-item strong,
+.settings-form label {
+  color: #edf3fb;
+}
+
+.notification-item p {
+  color: #8795aa;
+}
+
+.secondary-button,
+.table-action {
+  background: #202d43;
+  border-color: #324158;
+  color: #aab7c9;
+}
+
+.api-error {
+  background: #3a2934;
+  border-color: #713846;
+  color: #ff9ba4;
+}
+
+.toast {
+  background: #ef535f;
+}
+
+/* Management screens inspired by TrọManager Pro */
+.management-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.management-kpis .stat-card {
+  min-height: 92px;
+}
+
+.management-kpis .stat-card h2 {
+  font-size: 24px;
+  color: #f2f6ff;
+}
+
+.management-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.management-toolbar .search-box {
+  flex: 1;
+  max-width: 520px;
+}
+
+.toolbar-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.filter-chip {
+  border: 1px solid #304057;
+  border-radius: 7px;
+  background: #202d43;
+  color: #9ba8bc;
+  padding: 8px 10px;
+  font-size: 11px;
+}
+
+.filter-chip.active {
+  border-color: #ef535f;
+  background: #ef535f;
+  color: white;
+}
+
+.room-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.room-card {
+  min-height: 205px;
+  border: 1px solid #2b384e;
+  border-radius: 8px;
+  background: #1f2a3d;
+  padding: 15px;
+}
+
+.room-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 43px;
+}
+
+.room-card-head strong {
+  color: #edf3fb;
+  font-size: 13px;
+}
+
+.room-card-head small,
+.room-card-meta {
+  color: #8795aa;
+  font-size: 10px;
+}
+
+.room-card-meta {
+  display: grid;
+  gap: 7px;
+  margin: 10px 0;
+}
+
+.room-card-meta div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.room-card-meta b {
+  color: #dbe4f1;
+  text-align: right;
+}
+
+.room-card-footer {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  border-top: 1px solid #29374d;
+  padding-top: 10px;
+}
+
+.room-card-footer button {
+  border: 0;
+  border-radius: 6px;
+  background: #26344a;
+  color: #aab7c9;
+  min-height: 34px;
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.room-card-footer button.primary {
+  background: #20c997;
+  color: #08251c;
+}
+
+.room-card-footer button.danger {
+  background: #ef535f;
+  color: white;
+}
+
+.status-tag {
+  display: inline-flex;
+  border-radius: 12px;
+  padding: 5px 8px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.status-tag.occupied,
+.status-tag.paid,
+.status-tag.green {
+  background: #173e38;
+  color: #20c997;
+}
+
+.status-tag.vacant,
+.status-tag.unpaid,
+.status-tag.red {
+  background: #462932;
+  color: #ff6d78;
+}
+
+.status-tag.pending,
+.status-tag.partial,
+.status-tag.gray {
+  background: #2a3548;
+  color: #b0bbca;
+}
+
+.management-table {
+  border: 1px solid #2b384e;
+  border-radius: 8px;
+  background: #1f2a3d;
+  overflow: hidden;
+}
+
+.management-table th {
+  height: 42px;
+  background: #192438;
+}
+
+.management-table td {
+  height: 58px;
+}
+
+.management-footer {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid #29374d;
+  color: #8795aa;
+  padding: 12px 14px;
+  font-size: 10px;
+}
+
+@media (max-width: 1300px) {
+  .room-grid { grid-template-columns: repeat(4, minmax(150px, 1fr)); }
+}
+
+@media (max-width: 1050px) {
+  .management-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .room-grid { grid-template-columns: repeat(3, minmax(150px, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  .management-kpis { grid-template-columns: 1fr 1fr; }
+  .room-grid { grid-template-columns: 1fr; }
+  .management-toolbar { flex-wrap: wrap; }
+  .toolbar-filter { width: 100%; margin-left: 0; }
 }
