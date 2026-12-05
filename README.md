@@ -14,15 +14,16 @@ Copy-Item .env.example .env
 # Mở .env và thay các mật khẩu, JWT_SECRET bằng giá trị riêng (>=32 ký tự).
 docker compose up -d --build
 # Luôn chạy migration này nếu dùng lại volume v2; trên database mới có thể chạy lại an toàn.
-Get-Content -Raw database/upgrade-v3.sql | docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" rental_management'
+$OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+Get-Content -Raw -Encoding UTF8 database\upgrade-v3.sql | docker compose exec -T mysql sh -c 'mysql --default-character-set=utf8mb4 -u root -p"$MYSQL_ROOT_PASSWORD" rental_management'
 docker compose ps
 ```
 
 Vào `http://localhost:3000/health` để kiểm tra backend kết nối database.
-Sau khi đăng ký tài khoản chủ nhà, có thể nạp dữ liệu demo cố định (chạy lại an toàn, không xóa dữ liệu):
+Sau khi đăng ký tài khoản chủ nhà, có thể nạp dữ liệu demo cố định. Script dùng UTF-8, chạy lại an toàn và sửa cả dữ liệu demo bị lỗi mã hóa từ lần chạy trước:
 
 ```powershell
-Get-Content -Raw database\seed-demo.sql | docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" rental_management'
+Get-Content -Raw -Encoding UTF8 database\seed-demo.sql | docker compose exec -T mysql sh -c 'mysql --default-character-set=utf8mb4 -u root -p"$MYSQL_ROOT_PASSWORD" rental_management'
 ```
 
 Script gắn dữ liệu mẫu vào tài khoản chủ nhà đang hoạt động được tạo gần nhất. Chỉ dùng dữ liệu này cho môi trường demo cục bộ.
@@ -42,7 +43,8 @@ Trên Bash / GitHub Codespaces, thay lệnh copy và migration bằng:
 ```bash
 cp .env.example .env
 docker compose up -d --build
-docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" rental_management' < database/upgrade-v3.sql
+docker compose exec -T mysql sh -c 'mysql --default-character-set=utf8mb4 -u root -p"$MYSQL_ROOT_PASSWORD" rental_management' < database/upgrade-v3.sql
+docker compose exec -T mysql sh -c 'mysql --default-character-set=utf8mb4 -u root -p"$MYSQL_ROOT_PASSWORD" rental_management' < database/seed-demo.sql
 ```
 
 Chuyển tiếp port 5173; proxy gọi port 3000 trong cùng Codespace. Khi triển khai frontend trên Vercel, đặt biến `VITE_API_BASE=https://<backend-public>/api/v1` trước build, cấu hình `CORS_ORIGIN` backend đúng origin HTTPS của frontend và deploy backend/MySQL riêng. `vercel.json` đã bổ sung SPA rewrite; không dùng Vercel frontend làm máy chủ Express nếu chưa cấu hình riêng.
