@@ -1,93 +1,58 @@
-# Hệ Thống Quản Lý Phòng Trọ & Nhà Cho Thuê
-> **Giải pháp quản lý tự động hóa thông minh với sự hỗ trợ của Trí Tuệ Nhân Tạo (AI)**
-Thông Tin Thành Viên Thực Hiện
+# TrọManager v3 — Hệ thống quản lý phòng trọ & nhà cho thuê
 
-## Bùi Đăng Khoa - MSSV: 2613042003
-## Nguyễn Đức Thống - MSSV: 2606042059
-## Ngô Quốc Đại - MSVV: 2613042002
----
+Phiên bản nâng cấp từ v2, giữ hai dự án React và Express TypeScript riêng, MySQL 8.4 qua Docker Compose. Các tài liệu phân tích, User Story, đặc tả API và ERD gốc vẫn được giữ trong thư mục backend để đối chiếu. Xem `HUONG_DAN_V3.md` và `KIEM_THU_VA_PHAM_VI.md` để biết phần đã triển khai, cách demo và giới hạn.
 
-## 1. Mục tiêu và thời gian
-> *Chúng ta muốn đạt điều gì, đo bằng số nào, trong bao lâu?*
+## Chạy nhanh trên Windows / VS Code
 
-### Mục tiêu cốt lõi
-Tự động hóa hoàn toàn quy trình quản lý nhà cho thuê/phòng trọ, tối ưu hóa doanh thu, giảm thiểu sai sót trong tính toán chi phí (điện, nước, cọc, hóa đơn chu kỳ) và nâng cao trải nghiệm của cả chủ nhà lẫn người thuê.
+Cần Docker Desktop đang chạy, Node.js 22.16+ (khuyến nghị Node 22 LTS mới nhất), npm và Internet để tải dependencies/image Docker. Mở thư mục đã giải nén bằng VS Code. **Không chạy `docker compose down -v` nếu muốn giữ dữ liệu.**
 
-### Chỉ số đo lường (KPIs)
-* **Giảm 90% thời gian** tính toán hóa đơn hàng tháng (từ vài ngày xuống còn vài phút).
-* **Đảm bảo 100% độ chính xác** trong tính tiền điện lũy tiến và tiền nước.
-* **Tăng 95% tỷ lệ thu tiền đúng hạn** nhờ nhắc nhở tự động theo chu kỳ.
-* **Giảm 80% tranh chấp** về tiền cọc và chi phí phát sinh nhờ lịch sử minh bạch.
+Terminal 1 (PowerShell):
 
-### Khung thời gian
-* **Hoàn thiện mô hình & nghiệm thu:** Trong vòng **3 - 6 tháng**.
+```powershell
+cd Phong-tro-nha-cho-thue-backend
+Copy-Item .env.example .env
+# Mở .env và thay các mật khẩu, JWT_SECRET bằng giá trị riêng (>=32 ký tự).
+docker compose up -d --build
+# Luôn chạy migration này nếu dùng lại volume v2; trên database mới có thể chạy lại an toàn.
+Get-Content -Raw database/upgrade-v3.sql | docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" rental_management'
+docker compose ps
+```
 
----
+Vào `http://localhost:3000/health` để kiểm tra backend kết nối database.
+Sau khi đăng ký tài khoản chủ nhà, có thể nạp dữ liệu demo cố định (chạy lại an toàn, không xóa dữ liệu):
 
-## 2. Ai có thể giúp đạt mục tiêu và ai có thể cản trở?
-Các bên liên quan đóng vai trò trực tiếp hoặc gián tiếp trong việc triển khai, vận hành và sử dụng hệ thống quản lý phòng trọ & nhà cho thuê.
+```powershell
+Get-Content -Raw database\seed-demo.sql | docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" rental_management'
+```
 
-### Những người có thể giúp đạt mục tiêu
-* **Chủ nhà / Quản lý:** Cung cấp thông tin, phê duyệt quy trình và theo dõi hoạt động quản lý phòng trọ.
-* **Khách thuê:** Cung cấp thông tin chính xác, thanh toán đúng hạn và phối hợp khi cần kiểm tra điện, nước.
-* **Nhân viên quản lý:** Theo dõi hóa đơn, tiền cọc và xử lý các vấn đề phát sinh.
-* **Đội ngũ kỹ thuật:** Xây dựng, vận hành và bảo trì hệ thống quản lý.
+Script gắn dữ liệu mẫu vào tài khoản chủ nhà đang hoạt động được tạo gần nhất. Chỉ dùng dữ liệu này cho môi trường demo cục bộ.
 
+Terminal 2:
 
-### Những người có thể cản trở mục tiêu
+```powershell
+cd Phong-tro-nha-cho-thue-frontend
+npm ci
+npm run dev
+```
 
-* **Chủ nhà / Quản lý:** Có thể không hợp tác hoặc không muốn thay đổi cách quản lý truyền thống.
-* **Khách thuê:** Có thể cung cấp thông tin không chính xác hoặc thanh toán chậm.
-* **Nhân viên quản lý:** Có thể nhập sai dữ liệu hoặc không thực hiện đúng quy trình.
-* **Đội ngũ kỹ thuật:** Nếu triển khai hệ thống không ổn định hoặc xử lý lỗi chậm sẽ ảnh hưởng đến hoạt động chung.
----
+Mở `http://localhost:5173`, đăng ký tài khoản chủ nhà. Frontend dùng Vite proxy sang API port 3000. Không cần tài khoản mặc định, không có mật khẩu mẫu cố định. Nếu port API được đổi, chỉnh `vite.config.js` tương ứng.
 
-## 3. Tác Động 
-> *Hành vi của từng tác nhân cần thay đổi thế nào nhờ sự hỗ trợ của AI?*
+Trên Bash / GitHub Codespaces, thay lệnh copy và migration bằng:
 
-* **Chủ nhà / Quản lý:** 
-  * Chuyển sang **chỉ cần chụp ảnh công tơ** và xác nhận hóa đơn do AI tạo ra.
-  * Theo dõi dòng tiền và trạng thái phòng tức thời qua bảng điều khiển dashboard.
-  * <img width="400" height="250" alt="cubu" src="https://github.com/user-attachments/assets/5011635b-d0d8-40d3-8f8c-9bfd19a722f5" />
+```bash
+cp .env.example .env
+docker compose up -d --build
+docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" rental_management' < database/upgrade-v3.sql
+```
 
+Chuyển tiếp port 5173; proxy gọi port 3000 trong cùng Codespace. Khi triển khai frontend trên Vercel, đặt biến `VITE_API_BASE=https://<backend-public>/api/v1` trước build, cấu hình `CORS_ORIGIN` backend đúng origin HTTPS của frontend và deploy backend/MySQL riêng. `vercel.json` đã bổ sung SPA rewrite; không dùng Vercel frontend làm máy chủ Express nếu chưa cấu hình riêng.
 
+## Kiểm thử
 
-* **Khách thuê phòng:**
-  * Chuyển từ việc nhận báo giá qua tin nhắn riêng lẻ sang **nhận hóa đơn điện tử minh bạch** có đính kèm ảnh chụp công tơ và công thức lũy tiến.
-  * Tự động nhận nhắc nhở thanh toán chu kỳ đúng hạn mà không cảm thấy bị làm phiền.
-  *<img width="400" height="250" alt="image" src="https://github.com/user-attachments/assets/72f63bdd-9b0e-4d9b-aadb-55b10485fa8b" />
+Từ thư mục gốc, khi API đã chạy:
 
+```powershell
+node tests/smoke.mjs
+```
 
-* **Hệ thống AI & Đội ngũ kỹ thuật:**
-  * Liên tục học hỏi và tự sửa lỗi từ các phản hồi (feedback loop) khi người dùng chỉnh sửa chỉ số OCR bị sai
-  * <img width="400" height="250" alt="image" src="https://github.com/user-attachments/assets/aa04e625-01ab-4dc7-9639-3e540eb32b82" />
-
-  * 
-
----
-
-## 4. Bàn Giao 
-> *Ta làm gì để tạo ra sự thay đổi hành vi đó?*
-
-### 1. Module Tính Toán Điện Nước Lũy Tiến Tự Động
-* Xây dựng thuật toán áp bảng giá điện lũy tiến theo bậc thang nhà nước hoặc giá thỏa thuận.
-* Đọc chỉ số công tơ bằng AI (Computer Vision/OCR).
-
-### 2. Hệ Thống Hóa Đơn & Thanh Toán Theo Chu Kỳ
-* Đặt lịch tự động chốt sổ (ví dụ: ngày 25 hàng tháng).
-* Tạo hóa đơn tự động gồm: Tiền nhà + Tiền điện lũy tiến + Tiền nước + Dịch vụ khác (Rác, Wifi, Xe).
-* Tích hợp cổng thanh toán / Mã QR tĩnh chuyển khoản ngân hàng.
-
-### 3. Quản Lý Tiền Cọc (Deposit Management)
-* Quản lý trạng thái cọc: *Đã cọc giữ chỗ*, *Cọc hợp đồng*, *Trừ cọc vi phạm*, *Hoàn cọc khi thanh lý*.
-* Cảnh báo tự động khi thời hạn hợp đồng sắp hết để xử lý cọc.
-
----
-
-## Lời Cảm Ơn 
-
-Cảm ơn bạn đã dành thời gian tham khảo tài liệu hướng dẫn và kiến trúc dự án **Quản Lý Phòng Trọ & Nhà Cho Thuê**. 
-
-Hy vọng giải pháp này sẽ mang lại sự tiện lợi, tự động hóa tối đa và trải nghiệm quản lý tuyệt vời cho bạn và khách thuê!
-
-Nếu bạn có bất kỳ đóng góp, câu hỏi hoặc muốn đóng góp mã nguồn (contribute), đừng ngần ngại mở một **Issue** hoặc **Pull Request**.
+Script tạo dữ liệu thử riêng theo timestamp và kiểm tra kết quả thực tế. Không chạy trên cơ sở dữ liệu sản xuất. Dữ liệu được giữ lại để đối chiếu.

@@ -12,6 +12,7 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./database/upgrade-v3.sql:/docker-entrypoint-initdb.d/02-upgrade-v3.sql:ro
    
     healthcheck:
       test:

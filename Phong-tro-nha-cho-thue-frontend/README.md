@@ -1,3 +1,5 @@
+> **Phiên bản v3:** Xem [README gốc dự án](../README.md), [hướng dẫn demo](../HUONG_DAN_V3.md) và [phạm vi kiểm thử](../KIEM_THU_VA_PHAM_VI.md). Nội dung bên dưới là tài liệu v2 được giữ để đối chiếu.
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.

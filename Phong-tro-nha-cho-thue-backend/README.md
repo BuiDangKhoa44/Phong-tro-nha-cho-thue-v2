@@ -1,3 +1,5 @@
+> **Phiên bản v3:** Xem [README gốc dự án](../README.md), [hướng dẫn demo](../HUONG_DAN_V3.md) và [phạm vi kiểm thử](../KIEM_THU_VA_PHAM_VI.md). Nội dung bên dưới là tài liệu v2 được giữ để đối chiếu.
+
 # Hệ Thống Quản Lý Phòng Trọ & Nhà Cho Thuê
 > **Giải pháp quản lý tự động hóa thông minh với sự hỗ trợ của Trí Tuệ Nhân Tạo (AI)**
 Thông Tin Thành Viên Thực Hiện

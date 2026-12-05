@@ -1,251 +1,74 @@
-import { useCallback, useEffect, useState } from "react";
-import { Plus, Check, AlertCircle, RotateCcw } from "lucide-react";
-import { apiRequest, getToken } from "./api";
-
-const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")}đ`;
-
-function PageHeader({ title, description, action, resetAction }) {
-  return (
-    <section className="welcome-section">
-      <div><h1>{title}</h1><p>{description}</p></div>
-      <div className="page-header-actions">
-        {resetAction && (
-          <button className="secondary-button" type="button" onClick={resetAction}>
-            <RotateCcw size={16} />Reset
-          </button>
-        )}
-        {action && <button className="primary-button" onClick={action}><Plus size={18} />Thêm mới</button>}
-      </div>
-    </section>
-  );
+import { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Plus, Search, Download, X, RotateCcw, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
+import { apiRequest, send } from './api';
+export const money=v=>Number(v||0).toLocaleString('vi-VN',{maximumFractionDigits:2})+' ₫';
+export const monthNow=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`};
+const today=()=>`${monthNow()}-${String(new Date().getDate()).padStart(2,'0')}`;
+const date=v=>v?String(v).slice(0,10):'—';
+const labels={VACANT:'Còn trống',OCCUPIED:'Đang thuê',MAINTENANCE:'Bảo trì',ACTIVE:'Đang hoạt động',INACTIVE:'Ngừng hoạt động',DISABLED:'Đã khóa',ENDED:'Đã kết thúc',CANCELLED:'Đã hủy',UNPAID:'Chưa thanh toán',PARTIAL:'Thanh toán một phần',PAID:'Đã thanh toán',NEW:'Mới',IN_PROGRESS:'Đang xử lý',COMPLETED:'Hoàn thành',ELECTRIC:'Điện',WATER:'Nước',CASH:'Tiền mặt',BANK_TRANSFER:'Chuyển khoản',RECEIVE:'Thu cọc',REFUND:'Hoàn cọc',DEDUCT:'Khấu trừ',REPAIR:'Sửa chữa',UTILITY:'Điện nước',OPERATING:'Vận hành',OTHER:'Khác',STAFF:'Nhân viên',LANDLORD:'Chủ nhà'};
+export const statusLabel=v=>Object.hasOwn(labels,v)?labels[v]:(v??'—');
+const badge=v=><span className={`badge s-${String(v).toLowerCase()}`}>{statusLabel(v)}</span>;
+const normalize=v=>String(v??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+const csvCell=v=>{let s=String(v??'');if(/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+export function downloadCSV(name,headers,rows){const text='\uFEFF'+[headers,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+const col=(title,key,format)=>({title,key,value:typeof key==='function'?key:r=>r[key],format});
+export function DataTable({rows=[],columns,actions,title='Danh sách',initialStatus='',exportName='du-lieu'}){
+ const [q,setQ]=useState(''),[filter,setFilter]=useState(initialStatus),[page,setPage]=useState(1);const size=10;
+ const statuses=[...new Set(rows.map(r=>r.status).filter(Boolean))];const filtered=rows.filter(r=>(!filter||r.status===filter)&&normalize(columns.map(c=>statusLabel(c.value(r))).join(' ')).includes(normalize(q)));const pages=Math.max(1,Math.ceil(filtered.length/size)),current=Math.min(page,pages);
+ return <section className="panel table-panel"><div className="panel-head"><div><h2>{title}</h2><p>{filtered.length} / {rows.length} bản ghi</p></div><button className="secondary" onClick={()=>downloadCSV(exportName,columns.map(c=>c.title),filtered.map(r=>columns.map(c=>statusLabel(c.value(r)))))}><Download size={16}/> CSV</button></div><div className="filters"><div className="search"><Search size={17}/><input placeholder="Tìm kiếm…" value={q} onChange={e=>{setQ(e.target.value);setPage(1)}}/></div>{(statuses.length>0||filter)&&<select aria-label="Lọc trạng thái" value={filter} onChange={e=>{setFilter(e.target.value);setPage(1)}}><option value="">Tất cả trạng thái</option>{[...new Set([...statuses,...(filter?[filter]:[])])].map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select>}<button className="secondary" onClick={()=>{setQ('');setFilter('');setPage(1)}}><RotateCcw size={15}/> Xóa lọc</button></div><div className="table-wrap"><table><thead><tr>{columns.map(c=><th key={c.title}>{c.title}</th>)}{actions&&<th>Thao tác</th>}</tr></thead><tbody>{filtered.slice((current-1)*size,current*size).map((r,i)=><tr key={r.id??`${r.property_id}-${r.type}-${i}`}>{columns.map(c=><td key={c.title}>{c.format?c.format(c.value(r),r):statusLabel(c.value(r))}</td>)}{actions&&<td><div className="row-actions">{actions(r)}</div></td>}</tr>)}</tbody></table>{!filtered.length&&<div className="empty">Không có dữ liệu phù hợp. {rows.length===0?'Hãy thêm bản ghi mới nếu có quyền.':''}</div>}</div><div className="pagination"><span>Trang {current}/{pages}</span><button className="secondary" disabled={current<=1} onClick={()=>setPage(current-1)}><ChevronLeft size={16}/></button><button className="secondary" disabled={current>=pages} onClick={()=>setPage(current+1)}><ChevronRight size={16}/></button></div></section>
 }
-
-export function ManagementPages({ activeMenu, setNotice }) {
-  const [tenants, setTenants] = useState([]);
-  const [rooms, setRooms] = useState([]);
-  const [contracts, setContracts] = useState([]);
-  const [invoices, setInvoices] = useState([]);
-  const [maintenance, setMaintenance] = useState([]);
-  const [notifications, setNotifications] = useState([]);
-  const [report, setReport] = useState(null);
-  const [modal, setModal] = useState(null);
-  const [error, setError] = useState("");
-  const [form, setForm] = useState({});
-
-  const load = useCallback(async (menu = activeMenu) => {
-    if (!getToken()) return;
-    try {
-      if (menu === "Người thuê") setTenants(await apiRequest("/tenants"));
-      if (menu === "Hợp đồng") {
-        setContracts(await apiRequest("/contracts"));
-        setRooms(await apiRequest("/rooms"));
-        setTenants(await apiRequest("/tenants"));
-      }
-      if (menu === "Hóa đơn") setInvoices(await apiRequest("/invoices"));
-      if (menu === "Bảo trì") {
-        setMaintenance(await apiRequest("/maintenance"));
-        setRooms(await apiRequest("/rooms"));
-      }
-      if (menu === "Thông báo") setNotifications(await apiRequest("/notifications"));
-      if (menu === "Báo cáo") setReport(await apiRequest("/reports/overview"));
-      if (menu === "Tiền cọc") setContracts(await apiRequest("/contracts"));
-    } catch (loadError) {
-      setError(loadError.message);
-    }
-  }, [activeMenu]);
-
-  useEffect(() => {
-    if (!getToken()) return;
-    const timer = window.setTimeout(() => {
-      void load(activeMenu);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [activeMenu, load]);
-
-  const resetPage = async () => {
-    setError("");
-    setModal(null);
-    if (activeMenu === "Cài đặt") {
-      setForm({});
-      setNotice("Đã đặt lại form cài đặt");
-      return;
-    }
-    await load(activeMenu);
-    setNotice(`Đã reset ${activeMenu}`);
-  };
-
-  const submitTenant = async (event) => {
-    event.preventDefault();
-    try {
-      await apiRequest("/tenants", { method: "POST", body: JSON.stringify(form) });
-      setModal(null);
-      setForm({});
-      setNotice("Thêm người thuê thành công");
-      await load("Người thuê");
-    } catch (submitError) { setError(submitError.message); }
-  };
-
-  const submitContract = async (event) => {
-    event.preventDefault();
-    try {
-      await apiRequest("/contracts", {
-        method: "POST",
-        body: JSON.stringify({
-          room_id: Number(form.room_id), tenant_id: Number(form.tenant_id),
-          start_date: form.start_date, end_date: form.end_date,
-          rent_price: Number(form.rent_price), deposit_amount: Number(form.deposit_amount || 0),
-        }),
-      });
-      setModal(null); setForm({}); setNotice("Tạo hợp đồng thành công"); await load("Hợp đồng");
-    } catch (submitError) { setError(submitError.message); }
-  };
-
-  const submitMaintenance = async (event) => {
-    event.preventDefault();
-    try {
-      await apiRequest("/maintenance", {
-        method: "POST", body: JSON.stringify({ room_id: Number(form.room_id), title: form.title, description: form.description }),
-      });
-      setModal(null); setForm({}); setNotice("Gửi yêu cầu bảo trì thành công"); await load("Bảo trì");
-    } catch (submitError) { setError(submitError.message); }
-  };
-
-  const generateInvoice = async (event) => {
-    event.preventDefault();
-    try {
-      await apiRequest("/invoices/generate", {
-        method: "POST", body: JSON.stringify({ contract_id: Number(form.contract_id), billing_period: form.billing_period, due_date: form.due_date || undefined, service_ids: [] }),
-      });
-      setModal(null); setForm({}); setNotice("Tạo hóa đơn thành công"); await load("Hóa đơn");
-    } catch (submitError) { setError(submitError.message); }
-  };
-
-  const endContract = async (contractId) => {
-    try {
-      await apiRequest(`/contracts/${contractId}/end`, { method: "POST" });
-      setNotice("Đã kết thúc hợp đồng"); await load("Hợp đồng");
-    } catch (actionError) { setError(actionError.message); }
-  };
-
-  const updateMaintenance = async (requestId, status) => {
-    try {
-      await apiRequest(`/maintenance/${requestId}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
-      setNotice("Cập nhật bảo trì thành công"); await load("Bảo trì");
-    } catch (actionError) { setError(actionError.message); }
-  };
-
-  const markNotificationRead = async (notificationId) => {
-    try {
-      await apiRequest(`/notifications/${notificationId}/read`, { method: "PATCH" });
-      await load("Thông báo");
-    } catch (actionError) { setError(actionError.message); }
-  };
-
-  const changePassword = async (event) => {
-    event.preventDefault();
-    try {
-      await apiRequest("/auth/change-password", { method: "POST", body: JSON.stringify({ old_password: form.old_password, new_password: form.new_password }) });
-      setForm({}); setNotice("Đổi mật khẩu thành công");
-    } catch (actionError) { setError(actionError.message); }
-  };
-
-  return (
-    <div className="dashboard">
-      {error && <div className="api-error"><AlertCircle size={18} />{error}</div>}
-
-      {activeMenu === "Người thuê" && (
-        <>
-          <PageHeader title="Danh sách khách thuê" description="Tiếp nhận khách, theo dõi tiền cọc và xử lý trả phòng" action={() => { setForm({}); setModal("tenant"); }} resetAction={resetPage} />
-          <section className="management-kpis">
-            <div className="stat-card"><p>TỔNG CƯ TRÚ</p><h2>{tenants.length || 30}</h2></div>
-            <div className="stat-card"><p>HỢP ĐỒNG CÒN HẠN</p><h2>{contracts.length || 4}</h2></div>
-            <div className="stat-card"><p>SẮP HẾT HẠN (30 NGÀY)</p><h2>1</h2></div>
-            <div className="stat-card"><p>TỔNG TIỀN CỌC NẮM GIỮ</p><h2>{money(518332042)}</h2></div>
-          </section>
-          <section className="management-toolbar">
-            <div className="search-box"><span>Tìm theo tên, CCCD/CMND, số điện thoại...</span></div>
-            <div className="toolbar-filter"><button className="filter-chip active">Tất cả trạng thái</button></div>
-          </section>
-          <section className="management-table table-wrapper"><table><thead><tr><th>KHÁCH THUÊ</th><th>SỐ ĐIỆN THOẠI</th><th>PHÒNG THUÊ</th><th>NGÀY VÀO Ở</th><th>TIỀN CỌC (VND)</th><th>Tình trạng HĐ</th><th>THAO TÁC</th></tr></thead>
-            <tbody>{tenants.map((tenant) => <tr key={tenant.id}><td><strong>{tenant.full_name}</strong></td><td>{tenant.phone || "-"}</td><td>-</td><td>-</td><td>-</td><td><span className="status-tag green">Còn hạn</span></td><td><button className="table-action">Chi tiết</button></td></tr>)}</tbody>
-          </table></section>
-        </>
-      )}
-
-      {activeMenu === "Hợp đồng" && (
-        <>
-          <PageHeader title="Hợp đồng" description="Quản lý hợp đồng thuê phòng" action={() => { setForm({}); setModal("contract"); }} resetAction={resetPage} />
-          <section className="panel rooms-panel"><div className="table-wrapper"><table><thead><tr><th>Mã hợp đồng</th><th>Phòng</th><th>Khách thuê</th><th>Tiền thuê</th><th>Tiền cọc</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
-            <tbody>{contracts.map((contract) => <tr key={contract.id}><td><strong>#{contract.id}</strong></td><td>{contract.room_id}</td><td>{contract.tenant_id}</td><td>{money(contract.rent_price)}</td><td>{money(contract.deposit_amount)}</td><td><span className={`status ${contract.status === "ACTIVE" ? "occupied" : "vacant"}`}>{contract.status}</span></td><td>{contract.status === "ACTIVE" && <button className="table-action" onClick={() => endContract(contract.id)}>Kết thúc</button>}</td></tr>)}</tbody>
-          </table></div></section>
-        </>
-      )}
-
-      {activeMenu === "Hóa đơn" && (
-        <>
-          <PageHeader title="Quản lý Hóa đơn & Thu phí" description="Chốt tiền phòng, điện, nước và dịch vụ theo từng kỳ" action={() => { setForm({}); setModal("invoice"); }} resetAction={resetPage} />
-          <section className="management-kpis">
-            <div className="stat-card"><p>ĐÃ THU NGÀN SÁCH</p><h2>{money(invoices.reduce((sum, item) => sum + Number(item.paid_amount || 0), 16884000))}</h2></div>
-            <div className="stat-card"><p>CHỜ THU THÁNG TỚI</p><h2>{money(0)}</h2></div>
-            <div className="stat-card"><p>QUA HẠN NỢ ĐỘNG</p><h2>{money(invoices.reduce((sum, item) => sum + Math.max(0, Number(item.total_amount) - Number(item.paid_amount)), 303201500))}</h2></div>
-            <div className="stat-card"><p>HÓA ĐƠN TRONG KỲ</p><h2>{invoices.length || 7}</h2></div>
-          </section>
-          <section className="management-toolbar">
-            <div className="search-box"><span>Tìm hóa đơn, phòng, khách thuê...</span></div>
-            <div className="toolbar-filter"><button className="filter-chip active">Tất cả (7)</button><button className="filter-chip">Đã thu (4)</button><button className="filter-chip">Chờ thu (0)</button><button className="filter-chip">Quá hạn (3)</button></div>
-          </section>
-          <section className="management-table table-wrapper"><table><thead><tr><th>Mã HĐ</th><th>Phòng</th><th>Khách thuê</th><th>Tiền phòng</th><th>Điện nước</th><th>Dịch vụ</th><th>Tổng cộng</th><th>Trạng thái</th></tr></thead>
-            <tbody>{invoices.length ? invoices.map((invoice) => <tr key={invoice.id}><td><strong>HD-{invoice.id}</strong></td><td>-</td><td>-</td><td>{money(invoice.total_amount)}</td><td>-</td><td>-</td><td><strong>{money(invoice.total_amount)}</strong></td><td><span className={`status-tag ${invoice.status === "PAID" ? "paid" : "unpaid"}`}>{invoice.status === "PAID" ? "Đã thanh toán" : "Chưa thanh toán"}</span></td></tr>) : <tr><td colSpan="8" style={{ textAlign: "center", padding: "28px" }}>Chưa có hóa đơn trong cơ sở dữ liệu</td></tr>}</tbody>
-          </table></section>
-        </>
-      )}
-
-      {activeMenu === "Tiền cọc" && (
-        <>
-          <PageHeader title="Tiền cọc" description="Theo dõi tiền cọc theo hợp đồng" resetAction={resetPage} />
-          <section className="panel rooms-panel"><div className="table-wrapper"><table><thead><tr><th>Hợp đồng</th><th>Phòng</th><th>Khách thuê</th><th>Tiền cọc</th><th>Trạng thái</th></tr></thead>
-            <tbody>{contracts.map((contract) => <tr key={contract.id}><td><strong>#{contract.id}</strong></td><td>{contract.room_id}</td><td>{contract.tenant_id}</td><td>{money(contract.deposit_amount)}</td><td>{contract.status}</td></tr>)}</tbody>
-          </table></div></section>
-        </>
-      )}
-
-      {activeMenu === "Bảo trì" && (
-        <>
-          <PageHeader title="Bảo trì" description="Yêu cầu sửa chữa và bảo trì" action={() => { setForm({}); setModal("maintenance"); }} resetAction={resetPage} />
-          <section className="panel rooms-panel"><div className="table-wrapper"><table><thead><tr><th>Yêu cầu</th><th>Phòng</th><th>Tiêu đề</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
-            <tbody>{maintenance.map((item) => <tr key={item.id}><td><strong>#{item.id}</strong></td><td>{item.room_id}</td><td>{item.title}</td><td><span className="status occupied">{item.status}</span></td><td><button className="table-action" onClick={() => updateMaintenance(item.id, item.status === "COMPLETED" ? "NEW" : "COMPLETED")}>{item.status === "COMPLETED" ? "Mở lại" : "Hoàn thành"}</button></td></tr>)}</tbody>
-          </table></div></section>
-        </>
-      )}
-
-      {activeMenu === "Thông báo" && (
-        <>
-          <PageHeader title="Thông báo" description={`${notifications.filter((item) => !item.is_read).length} thông báo chưa đọc`} resetAction={resetPage} />
-          <section className="notification-list">{notifications.map((item) => <article className={`notification-item ${item.is_read ? "" : "unread"}`} key={item.id}><div><strong>{item.title}</strong><p>{item.content}</p></div>{!item.is_read && <button className="table-action" onClick={() => markNotificationRead(item.id)}><Check size={15} />Đã đọc</button>}</article>)}</section>
-        </>
-      )}
-
-      {activeMenu === "Báo cáo" && report && (
-        <>
-          <PageHeader title="Báo cáo" description="Tổng quan tài chính và phòng trọ" resetAction={resetPage} />
-          <section className="stats-grid"><div className="stat-card"><p>Tổng phòng</p><h2>{report.total_rooms}</h2></div><div className="stat-card"><p>Đang thuê</p><h2>{report.occupied_rooms}</h2></div><div className="stat-card"><p>Còn trống</p><h2>{report.vacant_rooms}</h2></div><div className="stat-card"><p>Công nợ</p><h2>{money(report.debt)}</h2></div></section>
-        </>
-      )}
-
-      {activeMenu === "Cài đặt" && (
-        <>
-          <PageHeader title="Cài đặt tài khoản" description="Quản lý bảo mật tài khoản" resetAction={resetPage} />
-          <section className="panel settings-panel"><form className="settings-form" onSubmit={changePassword}><label>Mật khẩu hiện tại<input required type="password" value={form.old_password || ""} onChange={(event) => setForm({ ...form, old_password: event.target.value })} /></label><label>Mật khẩu mới<input required type="password" minLength={8} value={form.new_password || ""} onChange={(event) => setForm({ ...form, new_password: event.target.value })} /></label><button className="primary-button" type="submit">Đổi mật khẩu</button></form></section>
-        </>
-      )}
-
-      {modal === "tenant" && <div className="modal-backdrop" onMouseDown={() => setModal(null)}><form className="modal" onSubmit={submitTenant} onMouseDown={(event) => event.stopPropagation()}><h2>Thêm người thuê</h2><input required placeholder="Họ và tên" value={form.full_name || ""} onChange={(event) => setForm({ ...form, full_name: event.target.value })} /><input placeholder="Số điện thoại" value={form.phone || ""} onChange={(event) => setForm({ ...form, phone: event.target.value })} /><input type="email" placeholder="Email" value={form.email || ""} onChange={(event) => setForm({ ...form, email: event.target.value })} /><input placeholder="CMND/CCCD" value={form.identity_number || ""} onChange={(event) => setForm({ ...form, identity_number: event.target.value })} /><button className="primary-button modal-submit" type="submit">Lưu người thuê</button></form></div>}
-
-      {modal === "contract" && <div className="modal-backdrop" onMouseDown={() => setModal(null)}><form className="modal" onSubmit={submitContract} onMouseDown={(event) => event.stopPropagation()}><h2>Tạo hợp đồng</h2><select required value={form.room_id || ""} onChange={(event) => setForm({ ...form, room_id: event.target.value })}><option value="">Chọn phòng</option>{rooms.filter((room) => room.status === "VACANT").map((room) => <option key={room.id} value={room.id}>{room.room_name}</option>)}</select><select required value={form.tenant_id || ""} onChange={(event) => setForm({ ...form, tenant_id: event.target.value })}><option value="">Chọn khách thuê</option>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.full_name}</option>)}</select><input required type="date" value={form.start_date || ""} onChange={(event) => setForm({ ...form, start_date: event.target.value })} /><input required type="date" value={form.end_date || ""} onChange={(event) => setForm({ ...form, end_date: event.target.value })} /><input required type="number" min="0" placeholder="Tiền thuê" value={form.rent_price || ""} onChange={(event) => setForm({ ...form, rent_price: event.target.value })} /><input type="number" min="0" placeholder="Tiền cọc" value={form.deposit_amount || ""} onChange={(event) => setForm({ ...form, deposit_amount: event.target.value })} /><button className="primary-button modal-submit" type="submit">Tạo hợp đồng</button></form></div>}
-
-      {modal === "invoice" && <div className="modal-backdrop" onMouseDown={() => setModal(null)}><form className="modal" onSubmit={generateInvoice} onMouseDown={(event) => event.stopPropagation()}><h2>Tạo hóa đơn</h2><select required value={form.contract_id || ""} onChange={(event) => setForm({ ...form, contract_id: event.target.value })}><option value="">Chọn hợp đồng</option>{contracts.map((contract) => <option key={contract.id} value={contract.id}>Hợp đồng #{contract.id}</option>)}</select><input required pattern="\\d{4}-\\d{2}" placeholder="Kỳ (YYYY-MM)" value={form.billing_period || ""} onChange={(event) => setForm({ ...form, billing_period: event.target.value })} /><input type="date" value={form.due_date || ""} onChange={(event) => setForm({ ...form, due_date: event.target.value })} /><button className="primary-button modal-submit" type="submit">Tạo hóa đơn</button></form></div>}
-
-      {modal === "maintenance" && <div className="modal-backdrop" onMouseDown={() => setModal(null)}><form className="modal" onSubmit={submitMaintenance} onMouseDown={(event) => event.stopPropagation()}><h2>Yêu cầu bảo trì</h2><select required value={form.room_id || ""} onChange={(event) => setForm({ ...form, room_id: event.target.value })}><option value="">Chọn phòng</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.room_name}</option>)}</select><input required placeholder="Tiêu đề" value={form.title || ""} onChange={(event) => setForm({ ...form, title: event.target.value })} /><textarea placeholder="Mô tả sự cố" value={form.description || ""} onChange={(event) => setForm({ ...form, description: event.target.value })} /><button className="primary-button modal-submit" type="submit">Gửi yêu cầu</button></form></div>}
-    </div>
-  );
+const field=(key,label,type='text',required=true,extra={})=>({key,label,type,required,...extra});
+const opts=(arr,label)=>arr.map(x=>({value:x.id,label:label(x)}));const enums=(...values)=>values.map(value=>({value,label:statusLabel(value)}));
+function Modal({spec,onClose,onDone}){
+ const [form,setForm]=useState(spec.initial||{}),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ useEffect(()=>{const handler=e=>{if(e.key==='Escape'&&!busy)onClose()};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler)},[busy,onClose]);
+ const change=(key,value)=>setForm(old=>spec.change?spec.change({...old,[key]:value},key):({...old,[key]:value}));
+ async function submit(e){e.preventDefault();if(busy)return;setBusy(true);setError('');try{const payload={};for(const f of spec.fields||[]){if(f.hidden?.(form))continue;const v=form[f.key];if(f.type==='checkbox')payload[f.key]=!!v;else if(f.type==='multi')payload[f.key]=(v||[]).map(Number);else if(v!==''&&v!==null&&v!==undefined)payload[f.key]=f.type==='number'||f.numeric?Number(v):v;}await spec.submit(payload,form);onDone(spec.success||'Đã lưu thay đổi')}catch(e){setError(e.message)}finally{setBusy(false)}}
+ return <div className="modal-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)onClose()}}><section className="modal-card" role="dialog" aria-modal="true" aria-label={spec.title}><div className="modal-head"><h2>{spec.title}</h2><button className="icon-btn" onClick={onClose} disabled={busy} aria-label="Đóng"><X/></button></div>{spec.content?<div className="modal-body">{spec.content}<div className="modal-actions"><button className="secondary" onClick={onClose}>Đóng</button></div></div>:<form onSubmit={submit}><div className="modal-body">{spec.note&&<p className="hint">{spec.note}</p>}{error&&<div className="error" role="alert">{error}</div>}{(spec.fields||[]).filter(f=>!f.hidden?.(form)).map(f=>{const options=typeof f.options==='function'?f.options(form):f.options;return <label key={f.key} className={f.type==='checkbox'?'checkline':''}>{f.type==='checkbox'?<><input type="checkbox" checked={!!form[f.key]} onChange={e=>change(f.key,e.target.checked)}/>{f.label}</>:<>{f.label}{f.required&&<em> *</em>}{f.type==='select'?<select required={f.required} disabled={f.disabled} value={form[f.key]??''} onChange={e=>change(f.key,e.target.value)}><option value="">-- Chọn --</option>{(options||[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>:f.type==='multi'?<div className="multi-list">{options?.length?options.map(o=><label className="checkline" key={o.value}><input type="checkbox" checked={(form[f.key]||[]).some(v=>String(v)===String(o.value))} onChange={e=>change(f.key,e.target.checked?[...(form[f.key]||[]),o.value]:(form[f.key]||[]).filter(x=>String(x)!==String(o.value)))}/>{o.label}</label>):<small>Chưa có dịch vụ phù hợp</small>}</div>:f.type==='textarea'?<textarea required={f.required} disabled={f.disabled} value={form[f.key]??''} onChange={e=>change(f.key,e.target.value)} maxLength={f.maxLength||2000}/>:<input type={f.type} required={f.required} disabled={f.disabled} min={f.min??(f.type==='number'?0:undefined)} max={f.max} step={f.step??(f.type==='number'?'0.01':undefined)} minLength={f.minLength} maxLength={f.maxLength|| (f.type==='text'?255:undefined)} value={form[f.key]??''} onChange={e=>change(f.key,e.target.value)} autoComplete={f.type==='password'?'new-password':undefined}/>}</>}</label>})}{spec.preview&&<div className="preview">{spec.preview(form)}</div>}</div><div className="modal-actions"><button type="button" className="secondary" disabled={busy} onClick={onClose}>Hủy</button><button className={`primary ${spec.danger?'danger':''}`} disabled={busy}>{busy?'Đang xử lý…':spec.button||'Lưu'}</button></div></form>}</section></div>
+}
+function Details({items}){return <dl className="details">{items.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value??'—'}</dd></div>)}</dl>}
+export function ManagementPages({path,data,user,refresh,notify,onProfile}){
+ const [modal,setModal]=useState(null),[tab,setTab]=useState('meter'),[period,setPeriod]=useState(''),[batchResult,setBatchResult]=useState(null);const loc=useLocation(),nav=useNavigate();const owner=user.role==='LANDLORD';const d=data;const find=(key,id)=>d[key]?.find(x=>String(x.id)===String(id));const prop=id=>find('properties',id)?.name||`#${id}`;const room=id=>find('rooms',id)?.room_name||`#${id}`;const tenant=id=>find('tenants',id)?.full_name||`#${id}`;const contract=id=>{const c=find('contracts',id);return c?`${room(c.room_id)} · ${tenant(c.tenant_id)} (#${id})`:`#${id}`};const invoice=id=>{const i=find('invoices',id);return i?`#${id} · ${contract(i.contract_id)} · ${i.billing_period}`:`#${id}`};
+ const properties=opts(d.properties,x=>x.name),rooms=opts(d.rooms,x=>`${x.room_name} · ${prop(x.property_id)}`),contracts=opts(d.contracts,x=>contract(x.id)),activeContracts=opts(d.contracts.filter(x=>x.status==='ACTIVE'),x=>contract(x.id));const select=(key,label,options,required=true,numeric=true)=>field(key,label,'select',required,{options,numeric});const num=(key,label,required=true,extra={})=>field(key,label,'number',required,extra);const text=(key,label,required=true,extra={})=>field(key,label,'text',required,extra);const action=(label,fn,kind='')=><button className={`mini ${kind}`} onClick={fn}>{label}</button>;const edit=(title,fields,initial,url,method='POST',extra={})=>setModal({title,fields,initial,submit:p=>send(url,method,p),...extra});const confirm=(title,note,url,method='DELETE',payload)=>setModal({title,note,fields:[],button:'Xác nhận',danger:true,submit:()=>send(url,method,payload)});const show=(title,content)=>setModal({title,content});const done=async(message)=>{setModal(null);notify(message);await refresh()};const details=(title,items)=>show(title,<Details items={items}/>);
+ const roomForm=(r={})=>edit(r.id?'Cập nhật phòng':'Thêm phòng',[select('property_id','Khu trọ',properties),text('room_name','Tên phòng',true,{maxLength:100}),num('price','Giá thuê / tháng'),num('area','Diện tích m²',false,{max:999999.99}),field('description','Mô tả','textarea',false)],{...r,property_id:r.property_id??(properties.length===1?properties[0].value:'')},r.id?`/rooms/${r.id}`:'/rooms',r.id?'PUT':'POST');
+ useEffect(()=>{const query=new URLSearchParams(loc.search);if(path==='/rooms'&&query.get('new')==='1'&&owner){roomForm();nav('/rooms',{replace:true})}},[loc.search]); // open quick action once
+ const header=(title,description,button,fn)=><div className="page-heading"><div><div className="eyebrow">TRỌMANAGER / QUẢN LÝ</div><h1>{title}</h1><p>{description}</p></div>{button&&<button className="primary" onClick={fn}><Plus size={18}/>{button}</button>}</div>;
+ const table=(rows,columns,actions,title,extra={})=><DataTable key={title} rows={rows} columns={columns} actions={actions} title={title} exportName={path.slice(1)} {...extra}/>;
+ const status=col('Trạng thái','status',badge);const mc=(title,key)=>col(title,key,money);const dc=(title,key)=>col(title,key,date);
+ const propertyForm=r=>edit(r?.id?'Sửa khu trọ':'Thêm khu trọ',[text('name','Tên khu trọ',true,{maxLength:150}),text('address','Địa chỉ')],r||{},r?.id?`/properties/${r.id}`:'/properties',r?.id?'PUT':'POST');
+ const tenantForm=r=>edit(r?.id?'Sửa khách thuê':'Thêm khách thuê',[text('full_name','Họ tên',true,{maxLength:150}),text('phone','Điện thoại',false,{maxLength:30}),field('email','Email','email',false),text('identity_number','CCCD',false,{maxLength:50})],r||{},r?.id?`/tenants/${r.id}`:'/tenants',r?.id?'PUT':'POST');
+ const contractForm=()=>edit('Tạo hợp đồng',[select('room_id','Phòng trống',opts(d.rooms.filter(x=>x.status==='VACANT'),x=>`${x.room_name} · ${money(x.price)}`)),select('tenant_id','Khách thuê',opts(d.tenants.filter(x=>x.status==='ACTIVE'),x=>x.full_name)),field('start_date','Ngày bắt đầu','date'),field('end_date','Ngày kết thúc','date'),num('rent_price','Tiền thuê / tháng'),num('deposit_amount','Tiền cọc thỏa thuận')],{start_date:today(),deposit_amount:0},'/contracts','POST',{change:(f,key)=>key==='room_id'?{...f,rent_price:find('rooms',f.room_id)?.price??''}:f});
+ const serviceForm=r=>edit(r?.id?'Sửa dịch vụ':'Thêm dịch vụ',[select('property_id','Khu trọ',properties),text('name','Tên dịch vụ',true,{maxLength:100}),text('unit','Đơn vị',true,{maxLength:30}),num('price','Đơn giá / kỳ')],r||{unit:'month'},r?.id?`/services/${r.id}`:'/services',r?.id?'PUT':'POST',{note:'Mỗi dịch vụ được tính một lần trong kỳ hóa đơn khi được chọn.'});
+ const rateForm=r=>edit('Cấu hình đơn giá',[select('property_id','Khu trọ',properties),select('type','Loại',enums('ELECTRIC','WATER'),true,false),num('unit_price','Đơn giá / kWh hoặc m³')],r||{type:'ELECTRIC'},'/utility-rates');
+ const meterDefaults=f=>{const c=find('contracts',f.contract_id),r=find('rooms',c?.room_id);const rate=d.rates.find(x=>x.property_id===r?.property_id&&x.type===f.type);const previous=d.meters.filter(x=>String(x.contract_id)===String(f.contract_id)&&x.type===f.type&&x.period<f.period).sort((a,b)=>b.period.localeCompare(a.period))[0];return {...f,unit_price:rate?.unit_price??'',previous_value:previous?.current_value??''}};
+ const meterForm=r=>edit(r?'Sửa chỉ số':'Nhập chỉ số điện/nước',[{...select('contract_id','Hợp đồng',contracts),disabled:!!r},{...select('type','Loại chỉ số',enums('ELECTRIC','WATER'),true,false),disabled:!!r},field('period','Kỳ','month',true,{disabled:!!r}),num('previous_value','Chỉ số cũ'),num('current_value','Chỉ số mới'),num('unit_price','Đơn giá')],r||{period:monthNow(),type:'ELECTRIC'},'/meter-readings','POST',{note:'Có thể cập nhật chỉ số cùng hợp đồng, loại và kỳ trước khi lập hóa đơn. Không sửa kỳ đã chốt.',change:(f,k)=>['contract_id','type','period'].includes(k)?meterDefaults(f):f,preview:f=>`Sản lượng: ${Math.max(0,Number(f.current_value||0)-Number(f.previous_value||0)).toLocaleString('vi-VN')} · Tạm tính: ${money((Number(f.current_value||0)-Number(f.previous_value||0))*Number(f.unit_price||0))}`});
+ const invoiceForm=()=>edit('Lập hóa đơn',[select('contract_id','Hợp đồng',contracts),field('billing_period','Kỳ hóa đơn','month'),field('due_date','Hạn thanh toán','date',false),field('service_ids','Dịch vụ tính thêm','multi',false,{options:f=>opts(d.services.filter(s=>s.property_id===find('rooms',find('contracts',f.contract_id)?.room_id)?.property_id),s=>`${s.name} · ${money(s.price)}`)}),field('allow_missing_meters','Cho phép thiếu chỉ số (điện/nước đã bao gồm hoặc không sử dụng)','checkbox',false)],{billing_period:monthNow(),service_ids:[]},'/invoices/generate','POST',{change:(f,k)=>k==='contract_id'?{...f,service_ids:[]}:f,preview:f=>{const c=find('contracts',f.contract_id);const ms=d.meters.filter(x=>String(x.contract_id)===String(f.contract_id)&&x.period===f.billing_period);const sum=Number(c?.rent_price||0)+ms.reduce((s,x)=>s+Number(x.amount),0)+(f.service_ids||[]).reduce((s,id)=>s+Number(find('services',id)?.price||0),0);return `Chỉ số đã nhập: ${ms.length}/2 · Tổng dự kiến: ${money(sum)}`}});
+ const batchForm=()=>edit('Lập hóa đơn hàng loạt',[field('contract_ids','Chọn hợp đồng đang thuê (tối đa 100)','multi',false,{options:activeContracts}),field('billing_period','Kỳ hóa đơn','month'),field('due_date','Hạn thanh toán','date',false),field('include_services','Tính tất cả dịch vụ của khu trọ','checkbox',false),field('allow_missing_meters','Cho phép thiếu chỉ số khi đã bao gồm hoặc không sử dụng','checkbox',false)],{contract_ids:[],billing_period:monthNow(),include_services:false},'/invoices/batch','POST',{note:'Mỗi hóa đơn xử lý độc lập. Hóa đơn trùng kỳ hoặc thiếu chỉ số sẽ báo lỗi riêng; các hóa đơn thành công vẫn được lưu.',submit:async p=>{if(!p.contract_ids.length)throw Error('Chọn ít nhất một hợp đồng');const result=await send('/invoices/batch','POST',p);setBatchResult(result.results)},success:'Đã xử lý danh sách hóa đơn; xem kết quả bên dưới'});
+ const payForm=i=>edit('Ghi nhận thanh toán',[select('invoice_id','Hóa đơn còn nợ',opts(d.invoices.filter(x=>x.status!=='PAID'),x=>`${invoice(x.id)} · Nợ ${money(x.total_amount-x.paid_amount)}`)),num('amount','Số tiền nhận',true,{min:0.01}),select('method','Phương thức',enums('CASH','BANK_TRANSFER'),true,false),text('reference_code','Mã tham chiếu',false,{maxLength:100})],{invoice_id:i?.id??'',amount:i?Math.round((i.total_amount-i.paid_amount)*100)/100:'',method:'CASH'},'/payments','POST',{note:'Chỉ ghi nhận khi đã thực nhận tiền. Không tự động xác minh giao dịch ngân hàng.',change:(f,k)=>k==='invoice_id'?{...f,amount:(()=>{const x=find('invoices',f.invoice_id);return x?Math.round((x.total_amount-x.paid_amount)*100)/100:''})()}:f});
+ async function invoiceDetail(i){try{const x=await apiRequest(`/invoices/${i.id}`);show(`Hóa đơn #${i.id}`,<div className="print-area"><h2>HÓA ĐƠN TIỀN THUÊ #{i.id}</h2><Details items={[["Hợp đồng",contract(i.contract_id)],["Kỳ",i.billing_period],["Hạn thanh toán",date(i.due_date)],["Trạng thái",statusLabel(i.status)]]}/><table><thead><tr><th>Khoản mục</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>{x.items.map(it=><tr key={it.id}><td>{it.item_name}</td><td>{it.quantity}</td><td>{money(it.unit_price)}</td><td>{money(it.amount)}</td></tr>)}</tbody></table><Details items={[["Tổng tiền",money(i.total_amount)],["Đã thu",money(i.paid_amount)],["Còn nợ",money(i.total_amount-i.paid_amount)]]}/><h3>Lịch sử thanh toán</h3>{x.payments.map(p=><p key={p.id}>{date(p.created_at)} · {statusLabel(p.method)} · {money(p.amount)}</p>)}<button className="secondary no-print" onClick={()=>window.print()}><Printer size={16}/> In / lưu PDF</button></div>)}catch(e){show('Không tải được hóa đơn',<p className="error">{e.message}</p>)}}
+ const depositForm=c=>edit('Ghi nhận giao dịch cọc',[select('contract_id','Hợp đồng',contracts),select('type','Loại giao dịch',enums('RECEIVE','REFUND','DEDUCT'),true,false),num('amount','Số tiền',true,{min:0.01}),text('note','Nội dung / lý do',true,{maxLength:500})],{contract_id:c?.id??'',type:'RECEIVE'},'/deposits');
+ const expenseForm=r=>edit(r?.id?'Sửa chi phí':'Thêm chi phí',[select('property_id','Khu trọ',properties,false),text('title','Tên khoản chi',true,{maxLength:200}),select('category','Nhóm chi phí',enums('REPAIR','UTILITY','OPERATING','OTHER'),true,false),num('amount','Số tiền',true,{min:0.01}),field('expense_date','Ngày chi','date'),field('note','Ghi chú','textarea',false)],r||{expense_date:today(),category:'OPERATING'},r?.id?`/expenses/${r.id}`:'/expenses',r?.id?'PUT':'POST');
+ const maintenanceForm=()=>edit('Tạo yêu cầu sửa chữa',[select('room_id','Phòng',rooms),text('title','Tiêu đề',true,{maxLength:200}),field('description','Mô tả','textarea',false)],{},'/maintenance');
+ const balance=c=>d.deposits.filter(x=>x.contract_id===c.id).reduce((s,x)=>s+(x.type==='RECEIVE'?1:-1)*Number(x.amount),0);
+ let content;
+ switch(path){
+ case '/properties':content=<>{header('Khu trọ','Quản lý nhà và khu trọ, địa chỉ, số phòng.',owner?'Thêm khu trọ':null,()=>propertyForm())}{table(d.properties,[col('Mã','id'),col('Tên khu trọ','name'),col('Địa chỉ','address'),col('Số phòng',r=>d.rooms.filter(x=>x.property_id===r.id).length),status],r=><>{action('Xem',()=>details(r.name,[['Địa chỉ',r.address],['Số phòng',d.rooms.filter(x=>x.property_id===r.id).length],['Ngày tạo',date(r.created_at)]]))}{owner&&<>{action('Sửa',()=>propertyForm(r))}{action('Xóa',()=>confirm('Xóa khu trọ','Chỉ xóa được khu trọ chưa có dữ liệu liên kết.',`/properties/${r.id}`),'red')}</>}</>,'Danh sách khu trọ')}</>;break;
+ case '/rooms':content=<>{header('Phòng cho thuê','Thêm, sửa, tìm kiếm phòng và theo dõi trạng thái.',owner?'Thêm phòng':null,()=>roomForm())}{!d.properties.length&&<div className="hint">Cần tạo khu trọ trước. <button className="link-btn" onClick={()=>nav('/properties')}>Đến khu trọ</button></div>}{table(d.rooms,[col('Phòng','room_name'),col('Khu trọ',r=>prop(r.property_id)),mc('Giá thuê','price'),col('Diện tích (m²)','area'),col('Khách thuê',r=>{const c=d.contracts.find(x=>x.room_id===r.id&&x.status==='ACTIVE');return c?tenant(c.tenant_id):'—'}),status],r=><>{action('Xem',()=>details(r.room_name,[['Khu trọ',prop(r.property_id)],['Giá',money(r.price)],['Diện tích',r.area],['Mô tả',r.description],['Trạng thái',statusLabel(r.status)]]))}{owner&&<>{action('Sửa',()=>roomForm(r))}{r.status!=='OCCUPIED'&&action(r.status==='MAINTENANCE'?'Mở phòng':'Bảo trì',()=>confirm('Đổi trạng thái phòng',`Cập nhật ${r.room_name}?`,`/rooms/${r.id}/status`,'PATCH',{status:r.status==='MAINTENANCE'?'VACANT':'MAINTENANCE'}))}{action('Xóa',()=>confirm('Xóa phòng','Chỉ phòng chưa có dữ liệu liên kết mới xóa được.',`/rooms/${r.id}`),'red')}</>}</>,'Danh sách phòng',{initialStatus:new URLSearchParams(loc.search).get('status')||''})}</>;break;
+ case '/tenants':content=<>{header('Khách thuê','Hồ sơ, liên hệ và lịch sử thuê.','Thêm khách thuê',()=>tenantForm())}{table(d.tenants,[col('Mã','id'),col('Họ tên','full_name'),col('Điện thoại','phone'),col('Email','email'),col('CCCD','identity_number'),status],r=><>{action('Hồ sơ',()=>show(r.full_name,<><Details items={[["Điện thoại",r.phone],["Email",r.email],["CCCD",r.identity_number]]}/><h3>Lịch sử thuê</h3>{d.contracts.filter(c=>c.tenant_id===r.id).map(c=><p key={c.id}>{room(c.room_id)} · {date(c.start_date)} → {date(c.end_date)} · {statusLabel(c.status)}</p>)}</>))}{action('Sửa',()=>tenantForm(r))}{r.status==='ACTIVE'&&action('Ngừng quản lý',()=>confirm('Ngừng quản lý khách thuê','Không xóa lịch sử hợp đồng. Khách đang thuê không thể ngừng quản lý.',`/tenants/${r.id}`),'red')}{owner&&(()=>{const a=d.tenantAccounts?.find(x=>x.tenant_id===r.id);return a?action(a.status==='ACTIVE'?'Khóa tài khoản':'Mở tài khoản',()=>confirm('Cập nhật tài khoản khách thuê',a.email,`/tenant-accounts/${a.id}/status`,'PATCH',{status:a.status==='ACTIVE'?'DISABLED':'ACTIVE'})):r.status==='ACTIVE'&&action('Cấp tài khoản',()=>edit('Cấp tài khoản khách thuê',[field('email','Email đăng nhập','email'),field('password','Mật khẩu ban đầu','password',true,{minLength:8,maxLength:72})],{email:r.email||''},'/tenant-accounts','POST',{submit:p=>send('/tenant-accounts','POST',{...p,tenant_id:r.id})}));})()}</>,'Danh sách khách thuê')}</>;break;
+ case '/contracts':content=<>{header('Hợp đồng thuê','Lập hợp đồng, gia hạn, kết thúc và theo dõi thời hạn.',owner?'Tạo hợp đồng':null,contractForm)}{table(d.contracts,[col('Mã','id'),col('Phòng',r=>room(r.room_id)),col('Khách thuê',r=>tenant(r.tenant_id)),dc('Bắt đầu','start_date'),dc('Kết thúc','end_date'),mc('Tiền thuê','rent_price'),mc('Cọc','deposit_amount'),status],r=><>{action('Xem',()=>details(`Hợp đồng #${r.id}`,[['Phòng',room(r.room_id)],['Khách',tenant(r.tenant_id)],['Bắt đầu',date(r.start_date)],['Kết thúc',date(r.end_date)],['Tiền thuê',money(r.rent_price)],['Cọc thỏa thuận',money(r.deposit_amount)],['Cọc đang giữ',money(balance(r))],['Trạng thái',statusLabel(r.status)]]))}{owner&&r.status==='ACTIVE'&&<>{action('Gia hạn',()=>edit('Gia hạn hợp đồng',[field('end_date','Ngày kết thúc mới','date')],{end_date:date(r.end_date)},`/contracts/${r.id}/renew`,'PATCH'))}{action('Kết thúc',()=>confirm('Kết thúc hợp đồng','Phòng sẽ chuyển sang còn trống; công nợ và tiền cọc không tự xóa.',`/contracts/${r.id}/end`,'POST'),'red')}</>}</>,'Hợp đồng')}</>;break;
+ case '/utilities':content=<>{header('Điện nước & dịch vụ','Đơn giá, chỉ số theo kỳ và dịch vụ tính vào hóa đơn.') }<div className="tabs">{[['meter','Chỉ số điện nước'],['rate','Đơn giá'],['service','Dịch vụ']].map(([k,l])=><button key={k} className={tab===k?'active':''} onClick={()=>setTab(k)}>{l}</button>)}</div>{tab==='meter'?<><div className="toolbar"><button className="primary" onClick={()=>meterForm()}><Plus size={17}/> Nhập chỉ số</button></div>{table(d.meters,[col('Hợp đồng',r=>contract(r.contract_id)),col('Kỳ','period'),col('Loại','type'),col('Chỉ số cũ','previous_value'),col('Chỉ số mới','current_value'),col('Sản lượng',r=>Math.round((r.current_value-r.previous_value)*100)/100),mc('Đơn giá','unit_price'),mc('Thành tiền','amount')],r=>!d.invoices.some(i=>i.contract_id===r.contract_id&&i.billing_period===r.period)?action('Sửa',()=>meterForm(r)):<span className="muted">Đã chốt</span>,'Chỉ số theo kỳ')}</>:tab==='rate'?<>{owner&&<div className="toolbar"><button className="primary" onClick={()=>rateForm()}><Plus size={17}/> Cấu hình giá</button></div>}{table(d.rates,[col('Khu trọ',r=>prop(r.property_id)),col('Loại','type'),mc('Đơn giá','unit_price')],owner?r=>action('Sửa',()=>rateForm(r)):null,'Đơn giá cố định')}</>:<>{owner&&<div className="toolbar"><button className="primary" onClick={()=>serviceForm()}><Plus size={17}/> Thêm dịch vụ</button></div>}{table(d.services,[col('Tên','name'),col('Khu trọ',r=>prop(r.property_id)),col('Đơn vị','unit'),mc('Giá','price')],owner?r=><>{action('Sửa',()=>serviceForm(r))}{action('Xóa',()=>confirm('Xóa dịch vụ','Dịch vụ đã dùng trong hóa đơn không thể xóa.',`/services/${r.id}`),'red')}</>:null,'Dịch vụ')}</>}</>;break;
+ case '/invoices':content=<>{header('Hóa đơn','Tổng hợp tiền phòng, chỉ số và dịch vụ; theo dõi công nợ.',owner?'Lập hóa đơn':null,invoiceForm)}{owner&&<div className="toolbar"><button className="secondary" onClick={batchForm}>Lập hàng loạt</button></div>}{batchResult&&<section className="panel"><div className="panel-head"><h2>Kết quả lập hàng loạt</h2><button className="secondary" onClick={()=>setBatchResult(null)}>Đóng</button></div>{batchResult.map(x=><div key={x.contract_id} className="summary-row"><span>{contract(x.contract_id)}</span><strong>{x.success?`Thành công #${x.invoice_id} · ${money(x.total_amount)}`:x.message}</strong></div>)}</section>}{table(d.invoices,[col('Mã','id'),col('Hợp đồng',r=>contract(r.contract_id)),col('Kỳ','billing_period'),mc('Tổng tiền','total_amount'),mc('Đã thu','paid_amount'),mc('Còn nợ',r=>r.total_amount-r.paid_amount),dc('Hạn','due_date'),status],r=><>{action('Chi tiết / In',()=>invoiceDetail(r))}{owner&&r.status!=='PAID'&&action('Thu tiền',()=>payForm(r))}{owner&&action('Thông báo',()=>confirm('Gửi thông báo hóa đơn','Gửi thông báo nội bộ đến tài khoản khách thuê.',`/invoices/${r.id}/notify`,'POST'))}</>,'Danh sách hóa đơn')}</>;break;
+ case '/payments':content=<>{header('Thanh toán','Ghi nhận tiền mặt hoặc chuyển khoản và tra cứu lịch sử.',owner?'Ghi nhận thu tiền':null,()=>payForm())}{table(d.payments,[col('Mã','id'),col('Hóa đơn',r=>invoice(r.invoice_id)),mc('Số tiền','amount'),col('Phương thức','method'),col('Tham chiếu','reference_code'),dc('Ngày thu','created_at')],null,'Lịch sử thanh toán')}</>;break;
+ case '/deposits':content=<>{header('Tiền cọc','Theo dõi cọc thỏa thuận, tiền thực thu, hoàn và khấu trừ.',owner?'Giao dịch cọc':null,()=>depositForm())}{table(d.contracts,[col('Hợp đồng',r=>contract(r.id)),mc('Cọc thỏa thuận','deposit_amount'),mc('Đang giữ',balance),status],owner?r=>action('Giao dịch',()=>depositForm(r)):null,'Số dư theo hợp đồng')}{table(d.deposits,[col('Hợp đồng',r=>contract(r.contract_id)),col('Loại','type'),mc('Số tiền','amount'),col('Lý do','note'),dc('Ngày','created_at')],null,'Lịch sử tiền cọc')}</>;break;
+ case '/expenses':content=<>{header('Chi phí vận hành','Quản lý các khoản chi thật, đối chiếu dòng tiền.',owner?'Thêm chi phí':null,()=>expenseForm())}{table(d.expenses,[col('Tên khoản chi','title'),col('Khu trọ',r=>r.property_id?prop(r.property_id):'Chi phí chung'),col('Nhóm','category'),mc('Số tiền','amount'),dc('Ngày chi','expense_date'),col('Ghi chú','note')],owner?r=><>{action('Sửa',()=>expenseForm(r))}{action('Xóa',()=>confirm('Xóa khoản chi','Khoản chi sẽ bị xóa khỏi báo cáo.',`/expenses/${r.id}`),'red')}</>:null,'Danh sách chi phí')}</>;break;
+ case '/maintenance':content=<>{header('Sửa chữa & bảo trì','Tiếp nhận và cập nhật tình trạng xử lý sự cố.','Tạo yêu cầu',maintenanceForm)}{table(d.maintenance,[col('Phòng',r=>room(r.room_id)),col('Tiêu đề','title'),col('Mô tả','description'),dc('Ngày tạo','created_at'),status],r=>action('Cập nhật',()=>edit('Cập nhật sửa chữa',[select('status','Trạng thái',enums('NEW','IN_PROGRESS','COMPLETED','CANCELLED'),true,false)],{status:r.status},`/maintenance/${r.id}/status`,'PATCH')),'Yêu cầu sửa chữa')}</>;break;
+ case '/notifications':content=<>{header('Thông báo & cảnh báo','Thông báo nội bộ, hợp đồng sắp hết hạn và hóa đơn quá hạn.',owner?'Gửi thông báo':null,()=>edit('Gửi cho chủ nhà và nhân viên',[text('title','Tiêu đề',true,{maxLength:200}),field('content','Nội dung','textarea')],{},'/notifications'))}<div className="dashboard-grid"><section className="panel"><h2>Hợp đồng sắp / đã hết hạn</h2>{(d.alerts?.contracts||[]).map(x=><div className="summary-row" key={x.id}><span>{x.room_name} · {x.full_name}</span><strong>{date(x.end_date)}</strong></div>)}{!d.alerts?.contracts?.length&&<p className="empty">Không có cảnh báo</p>}<button className="secondary" onClick={()=>nav('/contracts')}>Xem hợp đồng</button></section><section className="panel"><h2>Hóa đơn quá hạn</h2>{(d.alerts?.invoices||[]).map(x=><div className="summary-row" key={x.id}><span>{x.room_name} · #{x.id}</span><strong>{money(x.debt)}</strong></div>)}{!d.alerts?.invoices?.length&&<p className="empty">Không có cảnh báo</p>}<button className="secondary" onClick={()=>nav('/invoices')}>Xem hóa đơn</button></section></div><div className="toolbar"><button className="secondary" onClick={()=>confirm('Đánh dấu tất cả đã đọc','Tất cả thông báo của tài khoản này sẽ được đánh dấu đã đọc.','/notifications/read-all','POST')}>Đọc tất cả</button></div>{table(d.notifications,[col('Tiêu đề','title'),col('Nội dung','content'),dc('Ngày','created_at'),col('Đã đọc',r=>r.is_read?'Đã đọc':'Chưa đọc')],r=>!r.is_read&&action('Đánh dấu đã đọc',()=>confirm('Đánh dấu đã đọc',r.title,`/notifications/${r.id}/read`,'PATCH')),'Thông báo nội bộ')}</>;break;
+ case '/staff':content=<>{header('Nhân viên','Tạo tài khoản nhân viên và khóa/mở quyền truy cập.','Thêm nhân viên',()=>edit('Tạo nhân viên',[text('full_name','Họ tên',true,{maxLength:150}),field('email','Email','email'),field('password','Mật khẩu ban đầu','password',true,{minLength:8,maxLength:72})],{},'/staff'))}{table(d.staff||[],[col('Họ tên','full_name'),col('Email','email'),col('Vai trò','role'),status],r=>action(r.status==='ACTIVE'?'Khóa':'Mở khóa',()=>confirm('Cập nhật tài khoản',r.email,`/staff/${r.id}/status`,'PATCH',{status:r.status==='ACTIVE'?'DISABLED':'ACTIVE'})),'Tài khoản nhân viên')}</>;break;
+ case '/audit':content=<>{header('Nhật ký hoạt động','100 thao tác thay đổi gần nhất (không lưu mật khẩu hoặc nội dung nhạy cảm).')}{table(d.audit||[],[col('Mã','id'),col('Người thao tác','user_id'),col('Hành động','action'),col('Đối tượng','entity_name'),col('Mã đối tượng','entity_id'),col('Thời gian','created_at')],null,'Nhật ký')}</>;break;
+ case '/reports':{const months=[...new Set([...(d.monthly.cash||[]).map(x=>x.period),...(d.monthly.expense||[]).map(x=>x.period)])].sort().reverse();const rs=months.filter(x=>!period||x===period).map(x=>{const collected=Number(d.monthly.cash?.find(y=>y.period===x)?.collected||0),expense=Number(d.monthly.expense?.find(y=>y.period===x)?.expense||0);return {id:x,period:x,collected,expense,net:collected-expense}});const debt=d.invoices.filter(x=>x.status!=='PAID');content=<>{header('Báo cáo','Dòng tiền theo ngày thực thu/thực chi; công nợ theo kỳ hóa đơn.') }<div className="stats-grid">{[['Tổng phòng',d.rooms.length],['Đang thuê',d.rooms.filter(x=>x.status==='OCCUPIED').length],['Tổng khách đang quản lý',d.tenants.filter(x=>x.status==='ACTIVE').length],['Công nợ',money(d.report.debt)]].map(([k,v])=><div className="stat" key={k}><small>{k}</small><h2>{v}</h2></div>)}</div><div className="toolbar"><label>Lọc tháng <input type="month" value={period} onChange={e=>setPeriod(e.target.value)}/></label><button className="secondary" onClick={()=>setPeriod('')}>Tất cả</button></div>{table(rs,[col('Tháng','period'),mc('Thực thu','collected'),mc('Thực chi','expense'),mc('Chênh lệch','net')],null,'Dòng tiền')}{table(debt,[col('Hóa đơn','id'),col('Hợp đồng',r=>contract(r.contract_id)),col('Kỳ','billing_period'),mc('Còn nợ',r=>r.total_amount-r.paid_amount),status],null,'Công nợ')}</>;break;}
+ case '/settings':content=<>{header('Tài khoản','Quản lý hồ sơ và bảo mật tài khoản.')}<section className="panel"><Details items={[["Họ và tên",user.full_name],["Email",user.email],["Vai trò",statusLabel(user.role)]]}/><div className="toolbar"><button className="primary" onClick={()=>edit('Sửa hồ sơ',[text('full_name','Họ và tên',true,{maxLength:150})],{full_name:user.full_name},'/auth/profile','PATCH',{submit:async p=>{const u=await send('/auth/profile','PATCH',p);onProfile(u)}})}>Cập nhật hồ sơ</button><button className="secondary" onClick={()=>edit('Đổi mật khẩu',[field('old_password','Mật khẩu hiện tại','password'),field('new_password','Mật khẩu mới','password',true,{minLength:8,maxLength:72}),field('confirm_password','Xác nhận mật khẩu mới','password',true,{minLength:8,maxLength:72})],{},'/auth/change-password','POST',{submit:p=>{if(p.new_password!==p.confirm_password)throw Error('Mật khẩu xác nhận không khớp');return send('/auth/change-password','POST',{old_password:p.old_password,new_password:p.new_password})}})}>Đổi mật khẩu</button></div></section></>;break;
+ default:content=<p>Không tìm thấy trang.</p>;
+ }
+ return <>{content}{modal&&<Modal key={modal.title} spec={modal} onClose={()=>setModal(null)} onDone={done}/>}</>
 }
